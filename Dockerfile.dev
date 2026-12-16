@@ -1,0 +1,11 @@
+FROM dev-base:latest
+
+RUN sudo dnf install -y \
+      sqlite \
+      cmake ninja-build \
+      vulkan-headers vulkan-loader-devel spirv-headers-devel glslc \
+      mesa-vulkan-drivers vulkan-tools \
+    && sudo dnf clean all
+
+# Makes `pip install llama-cpp-python` build the Vulkan backend for the Radeon iGPU.
+ENV CMAKE_ARGS="-DGGML_VULKAN=on"
