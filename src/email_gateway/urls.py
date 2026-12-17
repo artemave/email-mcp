@@ -13,6 +13,18 @@ AUTH_WORDS = re.compile(
     re.IGNORECASE,
 )
 
+ACCOUNT_ACCESS_WORDS = re.compile(
+    r"reset|recover|log-?in|log_in|logon|sign-?in|sign_in|signon|magic|password|passwd"
+    r"|one-?time|session|unlock|invit|activat|verif|r[ée]initialis|mot-?de-?passe|connexion"
+    r"|(?<![a-z0-9])(?:otp|2fa|mfa|sso)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+ORDER_WORDS = re.compile(
+    r"orders?\b|order[-_]|commandes?|zakaz|track|suivi|colis|parcel|shipment|deliver|livraison"
+    r"|pick-?up|retrait|booking|reservation|ticket|billet",
+    re.IGNORECASE,
+)
+
 SENSITIVE_PARAMS = frozenset(
     {
         "token", "access_token", "id_token", "refresh_token", "auth", "auth_token", "authtoken",
@@ -49,6 +61,15 @@ def has_token(url: str, min_length: int) -> bool:
 
 def mentions_auth(url: str) -> bool:
     return bool(AUTH_WORDS.search(unquote(url)))
+
+
+def mentions_account_access(url: str) -> bool:
+    return bool(ACCOUNT_ACCESS_WORDS.search(unquote(url)))
+
+
+def mentions_order(url: str) -> bool:
+    parts = urlsplit(url)
+    return bool(ORDER_WORDS.search(unquote(parts.path)))
 
 
 def _looks_like_token(value: str, min_length: int) -> bool:

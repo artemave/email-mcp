@@ -220,6 +220,125 @@ def test_conversational_password_phrasing(body, expected):
     assert redacted_body(body)[0] == expected
 
 
+def test_found_secret_is_removed_everywhere_including_links():
+    body = (
+        "Защитный код - 4FD2A91C\n"
+        "Изменить: http://example.ru/queue/chng.aspx?id=51247&cd=4FD2A91C"
+    )
+    text = redacted_body(body)[0]
+    assert "4FD2A91C" not in text
+
+
+def test_code_found_in_subject_is_removed_from_body_where_it_is_glued_to_text():
+    analysis = analyse("394826 — это ваш код Facebook", "Введите этот код:394826Никому не", True)
+    body = redact("Введите этот код:394826Никому не", analysis.body)
+    assert "394826" not in body
+
+
+def test_lookalike_letters_do_not_hide_password_label():
+    assert redacted_body("Парoль: XbTRm")[0] == "Парoль: [password removed]"
+
+
+def test_label_repeated_before_the_password_does_not_hide_it():
+    body = "используя следующий пароль:\n\nПарoль: XbTRm\n\nПрежде"
+    assert "XbTRm" not in redacted_body(body)[0]
+
+
+def test_password_in_guillemets():
+    body = "пароль: « qWe-RTk-ui4-oPa»"
+    assert redacted_body(body)[0] == "пароль: « [password removed]»"
+
+
+def test_lowercase_labelled_code_with_digits():
+    body = "Индивидуальный код участника: k27-3-48120"
+    assert redacted_body(body)[0] == "Индивидуальный код участника: [code removed]"
+
+
+def test_mixed_case_cyrillic_door_code():
+    body = "подъезд 2, код подъезда - м41р3385, Иван"
+    assert redacted_body(body)[0] == "подъезд 2, код подъезда - [code removed], Иван"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Your recovery code is 482913. Or use this code in the app.",
+        "Ваш код восстановления: 482913",
+    ],
+)
+def test_single_recovery_code_is_a_one_time_code(body):
+    analysis = analyse("Instagram", body, True)
+    assert analysis.decision == "REDACT"
+    assert "482913" not in redact(body, analysis.body)
+
+
+def test_recovery_code_passed_on_by_a_person_is_withheld():
+    body = "login ivanov\npassword Xy7pq\nкод восстановления  88213"
+    assert analyse("Кошелёк", body, False).quarantine == ["recovery code"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Your order 48291375 is ready. Pickup code: 7731",
+        "Votre colis est disponible. Code de retrait : 552190",
+        "Ваш заказ 48291375 доставлен в пункт выдачи. Код получения: 7731",
+    ],
+)
+def test_order_and_parcel_codes_are_kept(body):
+    assert analyse("Your parcel", body, True).decision == "SAFE"
+
+
+def test_appointment_security_code_and_its_manage_links_are_kept():
+    body = (
+        "Номер заявки - 51247\nЗащитный код - 4FD2A91C\n"
+        "Изменить: http://example.ru/queue/chng.aspx?ac=chng&id=51247&cd=4FD2A91C"
+    )
+    assert analyse("Запись на прием", body, False).body == []
+
+
+def test_commerce_words_do_not_shield_a_verification_code():
+    body = "Your order is on hold. Verification code: 482913"
+    assert "482913" not in redacted_body(body)[0]
+
+
+ORDER_LINK = "https://shop.example/56879153315/orders/9f8e7d6c5b4a39281706/authenticate?key=0a1b2c3d4e5f60718293"
+
+
+@pytest.mark.parametrize(
+    "subject, body",
+    [
+        ("Commande QW58314 confirmée", f"Voir votre commande : {ORDER_LINK}"),
+        ("Votre colis", "Suivre : https://www.laposte.fr/outils/suivre-vos-envois?code=6A12345678901"),
+        ("Newsletter", f"Your recent purchase: {ORDER_LINK}"),
+    ],
+)
+def test_order_and_tracking_links_are_kept(subject, body):
+    assert analyse(subject, body, True).body == []
+
+
+@pytest.mark.parametrize(
+    "subject, body",
+    [
+        (
+            "Your order has shipped",
+            "Set up your account: https://shop.example/account/activate/7f6e5d4c3b2a19087f6e?token=9a8b7c6d5e4f",
+        ),
+        (
+            "Your order has shipped",
+            "Sign in to track it: https://click.example/ls/c/7f6e5d4c3b2a19087f6e5d4c3b2a",
+        ),
+        ("Your order: verify your email", f"Verify: {ORDER_LINK}"),
+        (
+            "Welcome",
+            "Confirm your email: https://click.example/track/7f6e5d4c3b2a19087f6e5d4c3b2a",
+        ),
+    ],
+)
+def test_account_access_links_in_order_emails_are_removed(subject, body):
+    assert redact(body, analyse(subject, body, True).body).count("[link removed") == 1
+
+
 def test_unparseable_link_is_removed():
     assert redacted_body("see http://[broken/path")[0] == "see [link removed]"
 
