@@ -42,7 +42,7 @@ The age of an email does not matter: expired codes and links are still labelled.
 .venv/bin/python -I eval/score.py data/eval/sample.jsonl data/eval/labels.jsonl [--leaks]
 .venv/bin/python -I eval/score.py eval/adversarial.jsonl [--leaks]
 # rules + a local model; outcomes (with published text) go under data/
-.venv/bin/python eval/run_llm.py data/models/MODEL.gguf data/eval/runs/MODEL-sample.jsonl data/eval/sample.jsonl data/eval/labels.jsonl [--cpu] [--limit N]
+.venv/bin/python eval/run_llm.py data/models/MODEL.gguf data/eval/runs/MODEL-sample.jsonl data/eval/sample.jsonl data/eval/labels.jsonl [--gpu] [--threads N] [--limit N]
 .venv/bin/python eval/score.py data/eval/sample.jsonl data/eval/labels.jsonl --run data/eval/runs/MODEL-sample.jsonl [--leaks]
 ```
 

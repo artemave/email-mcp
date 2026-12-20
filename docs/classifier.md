@@ -1,6 +1,6 @@
 # Classifier
 
-The classifier (`src/email_gateway/classifier.py`) is a local model run with llama.cpp. It reviews what the rules layer (`docs/rules.md`) would publish and can only remove more: it never restores anything the rules removed. Withheld emails are not sent to it.
+The classifier (`src/email_gateway/classifier.py`) is a local model served by llama.cpp's `llama-server`, which `src/email_gateway/llama_server.py` starts on a free localhost port with its chat web page and the model's reasoning mode turned off. It reviews what the rules layer (`docs/rules.md`) would publish and can only remove more: it never restores anything the rules removed. Withheld emails are not sent to it.
 
 ## Input
 
@@ -25,5 +25,6 @@ The email is withheld when:
 
 - the model sets `withhold` (recovery codes, seed phrases, private keys, secrets it cannot copy);
 - the model flags four or more distinct secrets: recovery-code sets and seed phrases come as lists, and models flag their items without recognising what the list is;
+- a flagged secret is 12 words or longer, the length of a wallet seed phrase;
 - a flagged secret cannot be found in the email, since the model saw something it could not quote exactly;
 - the answer is unreadable or was cut off.

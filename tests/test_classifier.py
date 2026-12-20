@@ -77,3 +77,14 @@ def test_a_list_of_secrets_withholds_the_email():
 def test_repeats_of_one_secret_are_not_a_list():
     body = "hunter22 hunter22 hunter22 hunter22"
     assert resolve(answer(["hunter22"] * 4), "Hi", body, []).quarantine == []
+
+
+def test_a_phrase_length_secret_withholds_the_email():
+    phrase = "orbit lunar cactus shield pepper velvet harbor quiz ember mango tunnel rhythm"
+    review = resolve(answer([phrase]), "Your wallet", f"Words: {phrase}", [])
+    assert review.quarantine == ["classifier found a secret phrase"]
+
+
+def test_a_spelled_out_code_is_not_a_phrase():
+    body = "code: four seven two one nine three"
+    assert resolve(answer(["four seven two one nine three"]), "", body, []).quarantine == []

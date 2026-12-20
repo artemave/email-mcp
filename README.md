@@ -1,6 +1,6 @@
 # email-gateway
 
-Gives AI agents read-only access to a Fastmail archive with authentication secrets filtered out. This repository currently contains the JMAP retrieval CLI.
+Gives AI agents read-only access to a Fastmail archive with authentication secrets filtered out. This repository currently contains the JMAP retrieval CLI and the classification pipeline (deterministic rules plus a local model).
 
 ## Setup
 
@@ -8,6 +8,13 @@ Gives AI agents read-only access to a Fastmail archive with authentication secre
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest
+```
+
+The classifier runs a local model in `llama-server` from llama.cpp. `scripts/build-llama-server.sh` builds a pinned release into `data/llama.cpp` (with the Vulkan GPU backend; set `GGML_VULKAN=OFF` to build CPU-only). Point `LLAMA_SERVER` at the binary, or put it on `PATH`. Models are GGUF files; the evaluation in `docs/evaluation.md` compares candidates.
+
+```sh
+scripts/build-llama-server.sh
+export LLAMA_SERVER=$PWD/data/llama.cpp/build/bin/llama-server
 ```
 
 Create a Fastmail API token with **read-only** access to Email. The CLI refuses tokens whose JMAP session reports the mail account as writable, and its client only issues `*/get`, `*/query`, `*/changes` and `*/queryChanges` calls.

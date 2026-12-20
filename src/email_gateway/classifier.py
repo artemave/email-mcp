@@ -3,7 +3,7 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from email_gateway import urls
+from email_gateway import llama_server, urls
 from email_gateway.rules import Span, merge
 
 PROMPT = """\
@@ -47,11 +47,11 @@ SCHEMA = {
     },
     "required": ["secrets", "links", "withhold"],
 }
-CONTEXT_TOKENS = 8192
 CHUNK_TOKENS = 5000
 ANSWER_TOKENS = 512
 MIN_SECRET_LENGTH = 4
 SECRET_LIST_LENGTH = 4
+SEED_PHRASE_WORDS = 12
 LONG_VALUE = re.compile(r"[\w%=.~+-]{12,}")
 LINK_ADDRESS_LENGTH = 100
 ALREADY_REMOVED = re.compile(r"\[(?:code|password|secret|link) removed|\[removed\]|\[link \d+")
@@ -66,16 +66,10 @@ class Review:
 
 
 class Classifier:
-    def __init__(self, model_path: str, gpu: bool = True):
-        from llama_cpp import Llama
+    """Client of a llama-server instance (see llama_server.running)."""
 
-        self.model = Llama(
-            model_path=model_path,
-            n_ctx=CONTEXT_TOKENS,
-            n_gpu_layers=-1 if gpu else 0,
-            seed=0,
-            verbose=False,
-        )
+    def __init__(self, url: str):
+        self.url = url
 
     def review(self, subject: str, body: str) -> Review:
         subject_spans: list[Span] = []
@@ -93,14 +87,19 @@ class Classifier:
         return Review(merge(subject_spans), merge(body_spans), quarantine, answers)
 
     def _ask(self, subject: str, shown: str) -> str:
-        response = self.model.create_chat_completion(
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {"role": "user", "content": f"<email>\nSubject: {subject}\n\n{shown}\n</email>"},
-            ],
-            response_format={"type": "json_object", "schema": SCHEMA},
-            temperature=0,
-            max_tokens=ANSWER_TOKENS,
+        email = f"<email>\nSubject: {subject}\n\n{shown}\n</email>"
+        response = llama_server.post(
+            self.url,
+            "/v1/chat/completions",
+            {
+                "messages": [
+                    {"role": "system", "content": PROMPT},
+                    {"role": "user", "content": email},
+                ],
+                "response_format": {"type": "json_object", "schema": SCHEMA},
+                "temperature": 0,
+                "max_tokens": ANSWER_TOKENS,
+            },
         )
         choice = response["choices"][0]
         if choice["finish_reason"] != "stop":
@@ -108,7 +107,7 @@ class Classifier:
         return choice["message"]["content"]
 
     def _count_tokens(self, text: str) -> int:
-        return len(self.model.tokenize(text.encode(), add_bos=False))
+        return len(llama_server.post(self.url, "/tokenize", {"content": text})["tokens"])
 
 
 def chunks(body: str, count_tokens: Callable[[str], int]) -> Iterator[tuple[int, str]]:
@@ -166,6 +165,8 @@ def resolve(answer: str, subject: str, body: str, links: list[tuple[int, int]]) 
         # Recovery-code sets and seed phrases come as lists, and models flag their items
         # without recognising what the list is.
         quarantine.append("classifier found a list of secrets")
+    if any(len(s.split()) >= SEED_PHRASE_WORDS for s in secrets):
+        quarantine.append("classifier found a secret phrase")
     subject_spans: list[Span] = []
     body_spans: list[Span] = []
     for secret in secrets:
