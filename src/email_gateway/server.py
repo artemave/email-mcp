@@ -2,6 +2,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
@@ -9,9 +10,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import AfterValidator, Field
-from starlette.applications import Starlette
+from starlette.types import ASGIApp
 
 from email_gateway.archive import ArchiveReader
+from email_gateway.oauth import OAuth
 from email_gateway.scope import WINDOW, parse_window, utc_date
 
 INSTRUCTIONS = """\
@@ -146,18 +148,19 @@ def build(archive: Path) -> MCPServer:
     return server
 
 
-def app(archive: Path, allowed_hosts: list[str]) -> Starlette:
-    return build(archive).streamable_http_app(
+def app(archive: Path, public_url: str, token: str) -> ASGIApp:
+    mcp = build(archive).streamable_http_app(
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=[*LOCAL_HOSTS, *allowed_hosts], allowed_origins=LOCAL_ORIGINS
+            allowed_hosts=[*LOCAL_HOSTS, urlsplit(public_url).netloc], allowed_origins=LOCAL_ORIGINS
         ),
     )
+    return OAuth(mcp, public_url, token)
 
 
-def serve(archive: Path, host: str, port: int, allowed_hosts: list[str]) -> None:
-    uvicorn.run(app(archive, allowed_hosts), host=host, port=port, proxy_headers=False)
+def serve(archive: Path, host: str, port: int, public_url: str, token: str) -> None:
+    uvicorn.run(app(archive, public_url, token), host=host, port=port, proxy_headers=False)
 
 
 def _page(items: list[dict], limit: int, offset: int) -> dict[str, Any]:

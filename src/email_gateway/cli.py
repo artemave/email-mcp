@@ -10,6 +10,7 @@ from pathlib import Path
 from email_gateway import llama_server
 from email_gateway.archive import Archive
 from email_gateway.classifier import Classifier, Review
+from email_gateway.demo import write_demo_archive
 from email_gateway.fetch import fetch_pending, start_import
 from email_gateway.jmap import FASTMAIL_SESSION_URL, JmapClient
 from email_gateway.mailboxes import excluded_mailbox_ids, fetch_mailboxes, mailbox_path
@@ -122,8 +123,12 @@ def cmd_sync(args: argparse.Namespace) -> None:
         state.close()
 
 
+def cmd_demo_archive(args: argparse.Namespace) -> None:
+    print(f"demo archive written: {dict(write_demo_archive(args.archive))}")
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
-    serve(args.archive, args.host, args.port, args.allowed_host)
+    serve(args.archive, args.host, args.port, args.public_url, os.environ["EMAIL_GATEWAY_TOKEN"])
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -160,15 +165,24 @@ def main(argv: list[str] | None = None) -> None:
     sync.add_argument("--interval", type=int, help="Repeat every this many seconds")
     sync.set_defaults(func=cmd_sync)
 
-    serve_ = commands.add_parser("serve", help="Serve the archive read-only over MCP (Streamable HTTP)")
+    demo = commands.add_parser(
+        "demo-archive", help="Write an archive of fictional emails, for testing a deployment"
+    )
+    demo.add_argument("--archive", type=Path, required=True, help="New archive file to create")
+    demo.set_defaults(func=cmd_demo_archive)
+
+    serve_ = commands.add_parser(
+        "serve",
+        help="Serve the archive read-only over MCP (Streamable HTTP), signing clients in "
+        "with the token in EMAIL_GATEWAY_TOKEN",
+    )
     serve_.add_argument("--archive", type=Path, required=True, help="Published archive database")
     serve_.add_argument("--host", default="127.0.0.1", help="Address to listen on")
     serve_.add_argument("--port", type=int, default=8000, help="Port to listen on")
     serve_.add_argument(
-        "--allowed-host",
-        action="append",
-        default=[],
-        help="Host header to accept besides localhost, e.g. the tunnel's public hostname (repeatable)",
+        "--public-url",
+        required=True,
+        help="The URL clients reach the server at, without /mcp, e.g. https://email-mcp.example.ts.net",
     )
     serve_.set_defaults(func=cmd_serve)
 

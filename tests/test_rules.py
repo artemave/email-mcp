@@ -31,6 +31,7 @@ def test_codes_near_authentication_words_are_redacted(body, expected):
         "Call me on 020 7946 0018 tomorrow.",
         "The meeting is in room 4120.",
         "Total: 1,234.56 EUR",
+        "Pickup code: 5821\nCollect it within 7 days. Opening hours: 8:00-20:00.",
     ],
 )
 def test_numbers_without_authentication_words_are_kept(body):

@@ -31,8 +31,9 @@ COMMERCE_DISTANCE = 40
 STRONG_AUTH_DISTANCE = 80
 CODES = [
     # Digits may touch letters: HTML conversion can glue a code to the next sentence.
+    # Digits joined to a time by a colon ("8:00-20:00") are not a code.
     re.compile(
-        r"(?<![\d.,/#№-])(?:[A-Z]{1,3}-)?(?:\d{4,10}|\d{2,4}(?:[ -]\d{2,4}){1,3})(?!\d|[.,/-]\d)"
+        r"(?<![\d.,/#№-])(?<!\d:)(?:[A-Z]{1,3}-)?(?:\d{4,10}|\d{2,4}(?:[ -]\d{2,4}){1,3})(?!\d|[.,/:-]\d)"
     ),
     re.compile(
         r"(?<![\w.,/#№-])"

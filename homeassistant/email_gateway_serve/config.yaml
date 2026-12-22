@@ -1,0 +1,23 @@
+name: Email gateway MCP server
+version: "0.1.0"
+slug: email_gateway_serve
+description: Read-only MCP server over the sanitised email archive, published with Tailscale Funnel
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+boot: auto
+map:
+  - type: share
+    read_only: true
+options:
+  archive: /share/email-gateway/archive.db
+  sign_in_token: ""
+  tailscale_auth_key: ""
+  tailscale_hostname: email-mcp
+schema:
+  archive: str
+  sign_in_token: password
+  tailscale_auth_key: password?
+  tailscale_hostname: str

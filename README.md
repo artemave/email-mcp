@@ -39,7 +39,15 @@ export JMAP_SESSION_URL=...               # optional; defaults to Fastmail
 - The sync position only advances once every change has been processed; after a failure, the next run repeats the same changes, skipping emails already decided.
 - `llama-server` starts only when an email needs the model.
 
-`email-gateway serve --archive PATH [--host 127.0.0.1] [--port 8000] [--allowed-host HOST ...]` serves the archive over MCP (Streamable HTTP at `/mcp`, stateless, JSON responses). It needs only read access to the archive: no JMAP token, model or sync state. Requests whose `Host` header is neither localhost nor an `--allowed-host` (such as the tunnel's public hostname) are refused with 421, and browser origins other than localhost with 403. The server does no authentication itself; Cloudflare Access in front of the tunnel does.
+`email-gateway serve --archive PATH --public-url URL [--host 127.0.0.1] [--port 8000]` serves the archive over MCP (Streamable HTTP at `/mcp`, stateless, JSON responses). It needs only read access to the archive: no JMAP token, model or sync state. `--public-url` is where clients reach it (e.g. `https://email-mcp.example.ts.net`), and `EMAIL_GATEWAY_TOKEN` holds the sign-in token: a random string of at least 32 characters.
+
+- `/mcp` needs `Authorization: Bearer` with the token itself, or an access token from the OAuth sign-in; anything else gets 401 pointing at the OAuth metadata.
+- The OAuth sign-in is for clients that can't send a fixed token, such as ChatGPT. Clients register themselves (`/register`), and the sign-in page (`/authorize`) asks for the token, then sends a code to the client, which must redirect to chatgpt.com or claude.ai. Codes are bound to the client, the redirect URI and an S256 PKCE challenge. Codes and tokens are signed with a key derived from the token rather than stored, so they outlive restarts, and a new token signs every client out. Access tokens last an hour and refresh tokens 90 days, renewed on every refresh.
+- Requests whose `Host` header is neither localhost nor the public URL's host are refused with 421, and browser origins other than localhost with 403.
+
+`email-gateway demo-archive --archive PATH` writes a new archive of fictional emails, put through the rules as `sync` would, for testing a deployment: orders, parcels, bookings, threads, French and Russian mail, a one-time code, a reset link, a passworded meeting link, recovery codes (withheld) and a prompt-injection attempt.
+
+`scripts/package-ha-app.sh` assembles the Home Assistant app for `serve` into `dist/local_apps/email_gateway_serve`; [docs/deployment.md](docs/deployment.md) covers installing it, published with Tailscale Funnel.
 
 ## MCP tools
 

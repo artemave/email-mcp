@@ -1,14 +1,17 @@
 import asyncio
 import json
+from contextlib import contextmanager
 import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 
+import httpx2
 import pytest
 import uvicorn
 from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 from email_gateway import server as mcp_server
 from email_gateway.archive import Address, Archive
@@ -172,12 +175,11 @@ def test_refuses_to_start_without_an_archive(tmp_path):
         build(tmp_path / "missing.db")
 
 
-@pytest.fixture
-def http(archive, tmp_path):
+@contextmanager
+def serving(app):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    app = mcp_server.app(tmp_path / "archive.db", ["mail.example.org"])
     running = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=running.run)
     thread.start()
@@ -188,7 +190,17 @@ def http(archive, tmp_path):
     thread.join()
 
 
-def post(url, host):
+TOKEN = "a sign-in token of at least 32 characters"
+BEARER = {"Authorization": f"Bearer {TOKEN}"}
+
+
+@pytest.fixture
+def http(archive, tmp_path):
+    with serving(mcp_server.app(tmp_path / "archive.db", "https://mail.example.org", TOKEN)) as url:
+        yield url
+
+
+def post(url, host=None, headers=None):
     request = urllib.request.Request(
         url,
         data=json.dumps(
@@ -204,9 +216,10 @@ def post(url, host):
             }
         ).encode(),
         headers={
-            "Host": host,
+            **({"Host": host} if host else {}),
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
+            **(headers or {}),
         },
     )
     try:
@@ -220,12 +233,13 @@ def test_serves_streamable_http(archive, http):
     archive.publish(email("a", subject="Over the wire"))
 
     async def run():
-        async with Client(http) as client:
+        transport = streamable_http_client(http, http_client=httpx2.AsyncClient(headers=BEARER))
+        async with Client(transport) as client:
             return await client.call_tool("search_emails", {"query": "wire"})
 
     assert ids(asyncio.run(run()).structured_content) == ["a"]
 
 
-def test_accepts_only_local_and_allowed_host_headers(http):
-    assert post(http, "mail.example.org") == 200
-    assert post(http, "attacker.example") == 421
+def test_accepts_only_local_and_public_host_headers(http):
+    assert post(http, "mail.example.org", BEARER) == 200
+    assert post(http, "attacker.example", BEARER) == 421
