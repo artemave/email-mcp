@@ -47,7 +47,7 @@ export JMAP_SESSION_URL=...               # optional; defaults to Fastmail
 
 `email-gateway demo-archive --archive PATH` writes a new archive of fictional emails, put through the rules as `sync` would, for testing a deployment: orders, parcels, bookings, threads, French and Russian mail, a one-time code, a reset link, a passworded meeting link, recovery codes (withheld) and a prompt-injection attempt.
 
-`scripts/package-ha-app.sh` assembles the Home Assistant app for `serve` into `dist/local_apps/email_gateway_serve`; [docs/deployment.md](docs/deployment.md) covers installing it, published with Tailscale Funnel.
+The Home Assistant app for `serve` is in `email_gateway_serve/`, and this repository is its app repository. The App workflow runs the tests on every push and, on `main`, builds the app's arm64 image (`ghcr.io/artemave/email-gateway-serve`) once for each new `version` in its `config.yaml`: Home Assistant offers an update when that version changes. [docs/deployment.md](docs/deployment.md) covers installing it, published with Tailscale Funnel.
 
 ## MCP tools
 

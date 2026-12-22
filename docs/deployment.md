@@ -7,13 +7,12 @@ ChatGPT ──HTTPS──▶ Tailscale Funnel ──▶ app's Tailscale node ─
                                                                   reads /share/email-gateway/archive.db
 ```
 
-You need the Samba or SSH app on Home Assistant, to copy files to the Pi, and a Tailscale account.
+You need the Samba or SSH app on Home Assistant, to copy the archive to the Pi, and a Tailscale account.
 
-## 1. Build the app and an archive on the laptop
+## 1. Make an archive on the laptop
 
 ```sh
-scripts/package-ha-app.sh
-.venv/bin/email-gateway demo-archive --archive dist/demo-archive.db
+.venv/bin/email-gateway demo-archive --archive data/demo-archive.db
 ```
 
 The demo archive holds fictional emails only. The same steps serve the real archive, copied in its place.
@@ -39,16 +38,16 @@ In the Tailscale admin console:
    The node needs no access to other devices. Tagged devices are not `autogroup:member`, so if your rules grant access from `autogroup:member` rather than `*`, it gets none.
 3. Settings → Keys → Generate auth key: not reusable, not ephemeral, tag `tag:email-mcp`. Tagged devices don't expire, and the node's state persists in the app, so the key is used once.
 
-## 4. Copy the files to the Pi
+## 4. Copy the archive to the Pi
 
-- `dist/local_apps/email_gateway_serve` into the Pi's `local_apps` folder (the `addons` share on older systems).
-- `dist/demo-archive.db` to `share/email-gateway/archive.db`.
+Copy `data/demo-archive.db` to `share/email-gateway/archive.db`.
 
 ## 5. Install and start the app
 
-1. Settings → Apps → App store → ⋮ → Check for updates. **Email gateway MCP server** appears under local apps. Install it: the Pi builds the image, which takes a few minutes.
-2. Configuration: `sign_in_token` from step 2 and `tailscale_auth_key` from step 3. `tailscale_hostname` (default `email-mcp`) becomes the first part of the address.
-3. Start it. The log shows the Funnel address (`Available on the internet: https://email-mcp.<tailnet>.ts.net/`) and ends with `Uvicorn running on http://127.0.0.1:8000`. If Funnel or HTTPS certificates aren't enabled for the tailnet, the log shows a link to enable them instead.
+1. Settings → Apps → App store → ⋮ → Repositories: add `https://github.com/artemave/email-mcp`.
+2. **Email gateway MCP server** appears in the store. Install it: the Pi downloads its prebuilt image.
+3. Configuration: `sign_in_token` from step 2 and `tailscale_auth_key` from step 3. `tailscale_hostname` (default `email-mcp`) becomes the first part of the address.
+4. Start it. The log shows the Funnel address (`Available on the internet: https://email-mcp.<tailnet>.ts.net/`) and ends with `Uvicorn running on http://127.0.0.1:8000`. If Funnel or HTTPS certificates aren't enabled for the tailnet, the log shows a link to enable them instead.
 
 ## 6. Check it from outside
 

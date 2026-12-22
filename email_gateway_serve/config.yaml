@@ -4,7 +4,7 @@ slug: email_gateway_serve
 description: Read-only MCP server over the sanitised email archive, published with Tailscale Funnel
 arch:
   - aarch64
-  - amd64
+image: ghcr.io/artemave/email-gateway-serve
 init: false
 startup: application
 boot: auto
