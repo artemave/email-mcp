@@ -16,6 +16,7 @@ from email_gateway.mailboxes import excluded_mailbox_ids, fetch_mailboxes, mailb
 from email_gateway.pipeline import EmailText, Outcome, apply_classifier, apply_rules
 from email_gateway.rawstore import RawStore
 from email_gateway.scope import Scope, parse_window, utc_date
+from email_gateway.server import serve
 from email_gateway.sync import Sync
 from email_gateway.syncstate import SyncState
 
@@ -121,6 +122,10 @@ def cmd_sync(args: argparse.Namespace) -> None:
         state.close()
 
 
+def cmd_serve(args: argparse.Namespace) -> None:
+    serve(args.archive, args.host, args.port, args.allowed_host)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="email-gateway")
     commands = parser.add_subparsers(required=True)
@@ -154,6 +159,18 @@ def main(argv: list[str] | None = None) -> None:
     )
     sync.add_argument("--interval", type=int, help="Repeat every this many seconds")
     sync.set_defaults(func=cmd_sync)
+
+    serve_ = commands.add_parser("serve", help="Serve the archive read-only over MCP (Streamable HTTP)")
+    serve_.add_argument("--archive", type=Path, required=True, help="Published archive database")
+    serve_.add_argument("--host", default="127.0.0.1", help="Address to listen on")
+    serve_.add_argument("--port", type=int, default=8000, help="Port to listen on")
+    serve_.add_argument(
+        "--allowed-host",
+        action="append",
+        default=[],
+        help="Host header to accept besides localhost, e.g. the tunnel's public hostname (repeatable)",
+    )
+    serve_.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)
     args.func(args)

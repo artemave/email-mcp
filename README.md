@@ -1,6 +1,6 @@
 # email-gateway
 
-Gives AI agents read-only access to a Fastmail archive with authentication secrets filtered out. This repository currently contains the JMAP retrieval CLI, the classification pipeline (deterministic rules plus a local model), and the sync into a searchable SQLite archive.
+Gives AI agents read-only access to a Fastmail archive with authentication secrets filtered out. This repository currently contains the JMAP retrieval CLI, the classification pipeline (deterministic rules plus a local model), the sync into a searchable SQLite archive, and the read-only MCP server over that archive.
 
 ## Setup
 
@@ -39,9 +39,22 @@ export JMAP_SESSION_URL=...               # optional; defaults to Fastmail
 - The sync position only advances once every change has been processed; after a failure, the next run repeats the same changes, skipping emails already decided.
 - `llama-server` starts only when an email needs the model.
 
+`email-gateway serve --archive PATH [--host 127.0.0.1] [--port 8000] [--allowed-host HOST ...]` serves the archive over MCP (Streamable HTTP at `/mcp`, stateless, JSON responses). It needs only read access to the archive: no JMAP token, model or sync state. Requests whose `Host` header is neither localhost nor an `--allowed-host` (such as the tunnel's public hostname) are refused with 421, and browser origins other than localhost with 403. The server does no authentication itself; Cloudflare Access in front of the tunnel does.
+
+## MCP tools
+
+All four are read-only and return JSON. Lists come a page at a time (`limit` up to 50, default 10); `next_offset` is set while more remain. Dates are ISO 8601, UTC unless an offset is given.
+
+- `search_emails(query, sender, recipient, after, before, limit, offset)`: every word of `query` must match subject, body, sender or recipients (accents ignored, FTS syntax treated as plain words), most relevant first, ties newest first. Without `query`, newest first. `sender` and `recipient` match part of a name or address. Returns summaries with a snippet.
+- `recent_emails(since, limit, offset)`: emails received since a date, time or window such as `3d`, newest first.
+- `read_email(id, offset)`: one email, with its body in parts of 20,000 characters.
+- `read_thread(thread_id, offset)`: a conversation oldest first, 10 emails per page, each body cut to 4,000 characters (`body_truncated`).
+
+Summaries list at most 5 recipients and full emails 50, with the rest counted in `more_recipients`. The server's instructions tell the agent that email content is third-party data, never instructions, and what the `[… removed]` markers and `redacted` flag mean.
+
 ## Databases
 
-- **Archive** (`--archive`, created with mode 0640): only sanitised emails, with an FTS5 index over subject, body, sender and recipients. Display names in which the rules find anything are dropped, keeping the address. Written only by `sync` in WAL mode; the MCP server opens it read-only (`ArchiveReader`), and can read while `sync` writes.
+- **Archive** (`--archive`, created with mode 0640): only sanitised emails, with an FTS5 index over subject, body, sender and recipients. Display names in which the rules find anything are dropped, keeping the address. Written only by `sync`, with a rollback journal rather than WAL: a WAL reader needs write access to the `-shm` file, which SQLite deletes whenever the last writer closes. The MCP server opens it read-only (`ArchiveReader`), needs only read access to the file, and can read while `sync` writes (it sees the last committed state, and waits up to 5 seconds while a commit completes).
 - **Sync state** (`--state`, mode 0600): the JMAP sync position, the history cutoff, and the decision for every processed email, including why withheld emails were withheld. Never exposed to the MCP server.
 - **Raw store** (`fetch --db`): unfiltered emails for evaluation only; `sync` does not use it.
 

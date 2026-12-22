@@ -69,7 +69,7 @@ class Archive:
     def __init__(self, path: Path):
         os.close(os.open(path, os.O_CREAT | os.O_WRONLY, FILE_MODE))
         self._db = sqlite3.connect(path, autocommit=True)
-        self._db.execute("PRAGMA journal_mode = WAL")
+        self._db.execute("PRAGMA journal_mode = DELETE")
         self._db.executescript(SCHEMA)
 
     def close(self) -> None:
@@ -173,7 +173,7 @@ class ArchiveReader:
                 "WHERE emails_fts MATCH ?"
             )
             params = [SNIPPET_TOKENS, match, *params]
-            order = "ORDER BY bm25(emails_fts, 4.0, 1.0, 2.0, 1.0)"
+            order = "ORDER BY bm25(emails_fts, 4.0, 1.0, 2.0, 1.0), e.received_at DESC"
         else:
             sql = "SELECT e.*, substr(e.body, 1, 200) AS snippet FROM emails e WHERE 1"
             order = "ORDER BY e.received_at DESC"
@@ -185,9 +185,10 @@ class ArchiveReader:
         row = self._db.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone()
         return row and self._full(row)
 
-    def thread(self, thread_id: str) -> list[dict]:
+    def thread(self, thread_id: str, limit: int = 20, offset: int = 0) -> list[dict]:
         rows = self._db.execute(
-            "SELECT * FROM emails WHERE thread_id = ? ORDER BY received_at", (thread_id,)
+            "SELECT * FROM emails WHERE thread_id = ? ORDER BY received_at LIMIT ? OFFSET ?",
+            (thread_id, limit, offset),
         )
         return [self._full(r) for r in rows]
 

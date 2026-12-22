@@ -7,7 +7,7 @@ name = "email-gateway"
 version = "0.1.0"
 description = "AI-safe email gateway: sanitised, read-only email access for AI agents"
 requires-python = ">=3.12"
-dependencies = ["lxml>=6"]
+dependencies = ["lxml>=6", "mcp>=2.4,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

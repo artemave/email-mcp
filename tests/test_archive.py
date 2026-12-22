@@ -143,3 +143,24 @@ def test_reader_keeps_reading_while_the_writer_is_mid_transaction(archive, reade
 def test_archive_file_is_not_world_readable(archive, tmp_path):
     mode = stat.S_IMODE((tmp_path / "archive.db").stat().st_mode)
     assert mode & stat.S_IRWXO == 0
+
+
+def test_reader_needs_no_write_access_to_the_archive_or_its_directory(tmp_path):
+    archive = Archive(tmp_path / "archive.db")
+    archive.publish(email("a"))
+    archive.close()
+    (tmp_path / "archive.db").chmod(0o440)
+    tmp_path.chmod(0o550)
+    try:
+        reader = ArchiveReader(tmp_path / "archive.db")
+        assert ids(reader.search()) == ["a"]
+        reader.close()
+    finally:
+        tmp_path.chmod(0o750)
+
+
+def test_an_archive_left_in_wal_mode_is_switched_to_a_rollback_journal(tmp_path):
+    sqlite3.connect(tmp_path / "archive.db").execute("PRAGMA journal_mode = WAL").close()
+    Archive(tmp_path / "archive.db").close()
+    mode = sqlite3.connect(tmp_path / "archive.db").execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode == "delete"
