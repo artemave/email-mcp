@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds llama-server from a pinned llama.cpp release into data/llama.cpp.
+# Builds llama-server from a pinned llama.cpp release into the given directory (default data/llama.cpp).
 # Set GGML_VULKAN=OFF to build without the Vulkan GPU backend.
 set -eu
 TAG=b13548
-DIR="$(dirname "$0")/../data/llama.cpp"
-if [ ! -d "$DIR" ]; then
+DIR="${1:-$(dirname "$0")/../data/llama.cpp}"
+if [ ! -d "$DIR/.git" ]; then
   git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp.git "$DIR"
 fi
 git -C "$DIR" fetch --depth 1 origin tag "$TAG"

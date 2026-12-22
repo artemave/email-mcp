@@ -1,9 +1,14 @@
 from dataclasses import dataclass
+from typing import Protocol
 
-from email_gateway.classifier import Classifier, Review
+from email_gateway.classifier import Review
 from email_gateway.normalize import body_text, normalize_text
 from email_gateway.rules import Analysis, Decision, analyse, redact
 from email_gateway.senders import is_automated
+
+
+class Reviewer(Protocol):
+    def review(self, subject: str, body: str) -> Review: ...
 
 
 @dataclass(frozen=True)
@@ -61,7 +66,7 @@ def apply_rules(text: EmailText) -> Outcome:
     )
 
 
-def apply_classifier(outcome: Outcome, classifier: Classifier) -> Outcome:
+def apply_classifier(outcome: Outcome, classifier: Reviewer) -> Outcome:
     """Reviews what the rules would publish. The classifier can only remove more."""
     if not outcome.published:
         return outcome

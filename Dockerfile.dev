@@ -6,3 +6,8 @@ RUN sudo dnf install -y \
       vulkan-headers vulkan-loader-devel spirv-headers-devel glslc \
       mesa-vulkan-drivers vulkan-tools \
     && sudo dnf clean all
+
+COPY scripts/build-llama-server.sh /tmp/build-llama-server.sh
+RUN sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/llama.cpp \
+    && /tmp/build-llama-server.sh /opt/llama.cpp \
+    && sudo ln -s /opt/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server

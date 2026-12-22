@@ -1,14 +1,23 @@
 import argparse
 import os
 import sys
+import time
+from collections import Counter
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
+from email_gateway import llama_server
+from email_gateway.archive import Archive
+from email_gateway.classifier import Classifier, Review
 from email_gateway.fetch import fetch_pending, start_import
 from email_gateway.jmap import FASTMAIL_SESSION_URL, JmapClient
 from email_gateway.mailboxes import excluded_mailbox_ids, fetch_mailboxes, mailbox_path
+from email_gateway.pipeline import EmailText, Outcome, apply_classifier, apply_rules
 from email_gateway.rawstore import RawStore
 from email_gateway.scope import Scope, parse_window, utc_date
+from email_gateway.sync import Sync
+from email_gateway.syncstate import SyncState
 
 
 def connect() -> JmapClient:
@@ -59,6 +68,59 @@ def cmd_fetch(args: argparse.Namespace) -> None:
         store.close()
 
 
+class LazyClassifier:
+    """Starts llama-server the first time an email needs the model."""
+
+    def __init__(self, stack: ExitStack, model: Path, threads: int | None, gpu: bool):
+        self._stack, self._model, self._threads, self._gpu = stack, model, threads, gpu
+        self._classifier: Classifier | None = None
+
+    def review(self, subject: str, body: str) -> Review:
+        if self._classifier is None:
+            url = self._stack.enter_context(
+                llama_server.running(str(self._model), self._threads, self._gpu)
+            )
+            self._classifier = Classifier(url)
+        return self._classifier.review(subject, body)
+
+
+def cmd_sync(args: argparse.Namespace) -> None:
+    state = SyncState(args.state)
+    archive = Archive(args.archive)
+    try:
+        if state.get("received_after") is None:
+            received_after = ""
+            if args.history is not None:
+                received_after = utc_date(datetime.now(UTC) - parse_window(args.history))
+            state.set("received_after", received_after)
+        elif args.history is not None:
+            sys.exit("--history applies only to the first sync; this archive already has a scope")
+
+        while True:
+            with ExitStack() as stack:
+                classifier = LazyClassifier(stack, args.model, args.threads, args.gpu)
+                decisions: Counter[str] = Counter()
+
+                def classify(text: EmailText) -> Outcome:
+                    return apply_classifier(apply_rules(text), classifier)
+
+                def report(_email_id: str, decision: str) -> None:
+                    decisions[decision] += 1
+                    print(f"\r{sum(decisions.values())} classified: {dict(decisions)}",
+                          end="", file=sys.stderr)
+
+                sync = Sync(connect(), archive, state, classify, args.limit, report)
+                complete = sync.run()
+            print(f"\n{'sync complete' if complete else 'stopped at --limit'}; "
+                  f"archive totals: {state.counts()}", file=sys.stderr)
+            if args.interval is None:
+                return
+            time.sleep(args.interval)
+    finally:
+        archive.close()
+        state.close()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="email-gateway")
     commands = parser.add_subparsers(required=True)
@@ -75,6 +137,23 @@ def main(argv: list[str] | None = None) -> None:
         "e.g. 2y, 18m or 90d (default: everything)",
     )
     fetch.set_defaults(func=cmd_fetch)
+
+    sync = commands.add_parser(
+        "sync", help="Classify eligible emails into the searchable archive and keep it in sync"
+    )
+    sync.add_argument("--state", type=Path, required=True, help="Private sync state database")
+    sync.add_argument("--archive", type=Path, required=True, help="Published archive database")
+    sync.add_argument("--model", type=Path, required=True, help="GGUF model for llama-server")
+    sync.add_argument("--threads", type=int, help="CPU threads for the model")
+    sync.add_argument("--gpu", action="store_true", help="Run the model on the GPU")
+    sync.add_argument("--limit", type=int, help="Classify at most this many emails per pass")
+    sync.add_argument(
+        "--history",
+        help="First sync only: limit the archive to emails received within this window, "
+        "e.g. 2y, 18m or 90d (default: everything)",
+    )
+    sync.add_argument("--interval", type=int, help="Repeat every this many seconds")
+    sync.set_defaults(func=cmd_sync)
 
     args = parser.parse_args(argv)
     args.func(args)
