@@ -36,6 +36,9 @@ class SyncState:
     def set(self, key: str, value: str) -> None:
         self._db.execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", (key, value))
 
+    def delete(self, key: str) -> None:
+        self._db.execute("DELETE FROM state WHERE key = ?", (key,))
+
     def processed_ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM processed")}
 

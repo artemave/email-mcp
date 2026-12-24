@@ -12,7 +12,7 @@ map:
   - type: share
     read_only: true
 options:
-  archive: /share/email-gateway/archive.db
+  archive: /share/email-gateway/filtered.db
   sign_in_token: ""
   tailscale_auth_key: ""
   tailscale_hostname: email-mcp

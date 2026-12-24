@@ -4,18 +4,18 @@ The MCP server runs as a Home Assistant local app on the Pi. The app runs its ow
 
 ```
 ChatGPT ──HTTPS──▶ Tailscale Funnel ──▶ app's Tailscale node ──▶ 127.0.0.1:8000 (sign-in + /mcp)
-                                                                  reads /share/email-gateway/archive.db
+                                                                  reads /share/email-gateway/filtered.db
 ```
 
 You need the Samba or SSH app on Home Assistant, to copy the archive to the Pi, and a Tailscale account.
 
 ## 1. Make an archive on the laptop
 
+`email-gateway sync` writes the archive, and `email-gateway import-history` adds the mail from before the sync's history cutoff (see the README); run `sync` once more after the import. For a trial without real mail, the demo archive holds fictional emails only:
+
 ```sh
 .venv/bin/email-gateway demo-archive --archive data/demo-archive.db
 ```
-
-The demo archive holds fictional emails only. The same steps serve the real archive, copied in its place.
 
 ## 2. Make a sign-in token
 
@@ -40,7 +40,7 @@ In the Tailscale admin console:
 
 ## 4. Copy the archive to the Pi
 
-Copy `data/demo-archive.db` to `share/email-gateway/archive.db`.
+Copy the archive (`data/filtered.db`, or the demo archive) to `share/email-gateway/filtered.db`. A `-wal` or `-shm` file does not belong with it.
 
 ## 5. Install and start the app
 

@@ -39,6 +39,8 @@ export JMAP_SESSION_URL=...               # optional; defaults to Fastmail
 - The sync position only advances once every change has been processed; after a failure, the next run repeats the same changes, skipping emails already decided.
 - `llama-server` starts only when an email needs the model.
 
+`email-gateway import-history --raw PATH --state PATH --archive PATH` publishes the history that a sync started with `--history` leaves out: the raw store's emails received up to the sync's cutoff, checked by the rules alone, without the model. Old one-time codes and sign-in links are long expired, while the rules still withhold what stays valid: emailed passwords, recovery codes, keys. Each email is recorded in the sync state like a synced one, so an interrupted import resumes, and the sync never sends these emails to the model. At the end the sync's cutoff is cleared and its JMAP position dropped: the next `sync` re-lists every eligible email, removing or updating any deleted or moved since the raw store was fetched.
+
 `email-gateway serve --archive PATH --public-url URL [--host 127.0.0.1] [--port 8000]` serves the archive over MCP (Streamable HTTP at `/mcp`, stateless, JSON responses). It needs only read access to the archive: no JMAP token, model or sync state. `--public-url` is where clients reach it (e.g. `https://email-mcp.example.ts.net`), and `EMAIL_GATEWAY_TOKEN` holds the sign-in token: a random string of at least 32 characters.
 
 - `/mcp` needs `Authorization: Bearer` with the token itself, or an access token from the OAuth sign-in; anything else gets 401 pointing at the OAuth metadata.
@@ -64,7 +66,7 @@ Summaries list at most 5 recipients and full emails 50, with the rest counted in
 
 - **Archive** (`--archive`, created with mode 0640): only sanitised emails, with an FTS5 index over subject, body, sender and recipients. Display names in which the rules find anything are dropped, keeping the address. Written only by `sync`, with a rollback journal rather than WAL: a WAL reader needs write access to the `-shm` file, which SQLite deletes whenever the last writer closes. The MCP server opens it read-only (`ArchiveReader`), needs only read access to the file, and can read while `sync` writes (it sees the last committed state, and waits up to 5 seconds while a commit completes).
 - **Sync state** (`--state`, mode 0600): the JMAP sync position, the history cutoff, and the decision for every processed email, including why withheld emails were withheld. Never exposed to the MCP server.
-- **Raw store** (`fetch --db`): unfiltered emails for evaluation only; `sync` does not use it.
+- **Raw store** (`fetch --db`): unfiltered emails, for evaluation and `import-history`; `sync` does not use it. Never exposed to the MCP server.
 
 ## Mailbox exclusion
 

@@ -12,6 +12,7 @@ from email_gateway.archive import Archive
 from email_gateway.classifier import Classifier, Review
 from email_gateway.demo import write_demo_archive
 from email_gateway.fetch import fetch_pending, start_import
+from email_gateway.history import import_history
 from email_gateway.jmap import FASTMAIL_SESSION_URL, JmapClient
 from email_gateway.mailboxes import excluded_mailbox_ids, fetch_mailboxes, mailbox_path
 from email_gateway.pipeline import EmailText, Outcome, apply_classifier, apply_rules
@@ -123,6 +124,28 @@ def cmd_sync(args: argparse.Namespace) -> None:
         state.close()
 
 
+def cmd_import_history(args: argparse.Namespace) -> None:
+    if not args.raw.exists():
+        sys.exit(f"{args.raw} does not exist")
+    raw = RawStore(args.raw)
+    state = SyncState(args.state)
+    archive = Archive(args.archive)
+    decisions: Counter[str] = Counter()
+
+    def report(_email_id: str, decision: str) -> None:
+        decisions[decision] += 1
+        if sum(decisions.values()) % 1000 == 0:
+            print(f"\r{sum(decisions.values())} checked: {dict(decisions)}", end="", file=sys.stderr)
+
+    try:
+        import_history(raw, archive, state, report)
+    finally:
+        archive.close()
+        state.close()
+        raw.close()
+    print(f"\nhistory imported: {dict(decisions)}", file=sys.stderr)
+
+
 def cmd_demo_archive(args: argparse.Namespace) -> None:
     print(f"demo archive written: {dict(write_demo_archive(args.archive))}")
 
@@ -164,6 +187,16 @@ def main(argv: list[str] | None = None) -> None:
     )
     sync.add_argument("--interval", type=int, help="Repeat every this many seconds")
     sync.set_defaults(func=cmd_sync)
+
+    history = commands.add_parser(
+        "import-history",
+        help="Publish the raw store's emails from before the sync's history cutoff, "
+        "checked by the rules without the model",
+    )
+    history.add_argument("--raw", type=Path, required=True, help="Raw store from fetch")
+    history.add_argument("--state", type=Path, required=True, help="Private sync state database")
+    history.add_argument("--archive", type=Path, required=True, help="Published archive database")
+    history.set_defaults(func=cmd_import_history)
 
     demo = commands.add_parser(
         "demo-archive", help="Write an archive of fictional emails, for testing a deployment"

@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 
 SCHEMA = """
@@ -52,6 +53,10 @@ class RawStore:
                 ((e["id"], e["threadId"], e["receivedAt"], json.dumps(e)) for e in emails),
             )
             self._db.executemany("DELETE FROM pending WHERE id = ?", ((i,) for i in processed_ids))
+
+    def emails_received_until(self, moment: str) -> Iterator[dict]:
+        rows = self._db.execute("SELECT data FROM emails WHERE received_at <= ?", (moment,))
+        return (json.loads(r[0]) for r in rows)
 
     def count_emails(self) -> int:
         return self._db.execute("SELECT count(*) FROM emails").fetchone()[0]
