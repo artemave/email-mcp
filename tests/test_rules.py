@@ -47,6 +47,9 @@ def test_numbers_without_authentication_words_are_kept(body):
         ("the wifi password is hunter22", "the wifi password is [password removed]"),
         ("Mot de passe : soleil2019", "Mot de passe : [password removed]"),
         ("пароль — кошка123", "пароль — [password removed]"),
+        ("*Mot de passe :* soleil2019", "*Mot de passe :* [password removed]"),
+        ("**Password**: Tr0ub4dor&3", "**Password**: [password removed]"),
+        ("*Password:* *hunter22*", "*Password:* [password removed]"),
     ],
 )
 def test_labelled_passwords_are_redacted(body, expected):
@@ -248,6 +251,22 @@ def test_label_repeated_before_the_password_does_not_hide_it():
 def test_password_in_guillemets():
     body = "пароль: « qWe-RTk-ui4-oPa»"
     assert redacted_body(body)[0] == "пароль: « [password removed]»"
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("*Code de connexion :* 482913", "*Code de connexion :* [code removed]"),
+        ("*API key:* abcdefghijklmnop1234", "*API key:* [secret removed]"),
+    ],
+)
+def test_bold_labels_do_not_hide_the_value(body, expected):
+    assert redacted_body(body)[0] == expected
+
+
+def test_a_bullet_after_the_word_code_is_not_a_code():
+    body = "Notes on clean code\n\n* SHIP SMALL CHANGES\n\nWe are SHIPPING daily"
+    assert redacted_body(body)[0] == body
 
 
 def test_lowercase_labelled_code_with_digits():

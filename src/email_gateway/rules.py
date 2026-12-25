@@ -48,13 +48,14 @@ CODES = [
 CODE_KEYWORD_DISTANCE = 80
 LABELLED_CODE = re.compile(
     r"(?i:\b(?:code|passcode|pin|код\w*)\b(?: below)?)"
-    r"(?:(?:\s+[^\W\d_]+){1,2}\s*[:：]|\s*(?:[:：]|(?i:\bis\b|\best\b|—|–))?)\s*"
+    r"(?:(?:\s+[^\W\d_]+){1,2}[*_]*\s*[:：][*_]*|[*_]*\s*(?:[:：][*_]*|(?i:\bis\b|\best\b|—|–))?)"
+    r"\s*"
     r"(?P<value>(?=[\w-]*\d)[^\W_][\w-]{2,38}[^\W_]|[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9])(?![\w-])"
 )
 
 PASSWORD = re.compile(
     r"(?:password|passwd|pwd|passcode|mot de passe|mdp|пароль)"
-    r"\s*(?:[:=：]|\bis\b|\best\b|c'est|это|—|–)\s*[«\"'“‘„]?\s*"
+    r"[*_]*\s*(?:[:=：]|\bis\b|\best\b|c'est|это|—|–)[*_]*\s*[«\"'“‘„]?\s*"
     r"(?P<value>[^\s<>«»\"“”]{2,63}[^\s<>«»\"“”:：])(?=[\s<>«»\"“”]|$)",
     re.IGNORECASE,
 )
@@ -77,7 +78,7 @@ KNOWN_KEYS = re.compile(
 LABELLED_SECRET = re.compile(
     r"(?:api[_ -]?key|api[_ -]?secret|secret[_ -]?key|access[_ -]?key|access[_ -]?token"
     r"|auth[_ -]?token|client[_ -]?secret|token|secret)"
-    r"\s*[:=]\s*[\"']?(?P<value>[\w./+=-]{12,})",
+    r"[*_]*\s*[:=][*_]*\s*[\"']?(?P<value>[\w./+=-]{12,})",
     re.IGNORECASE,
 )
 
