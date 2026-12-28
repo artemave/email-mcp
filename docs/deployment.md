@@ -83,9 +83,8 @@ Questions the demo archive answers:
 Skip this for the demo archive. The sync app continues the laptop's sync, so the history is imported on the laptop (step 1) and the Pi only checks new mail. From then on the Pi's sync owns the archive: stop syncing on the laptop, and don't copy a laptop archive over the Pi's.
 
 1. Install **Email gateway sync** from the same repository. Under `addon_configs` (Samba) its folder ends in `_email_gateway_sync`; inside the app it is `/config`.
-2. Stop the MCP server's app, then copy, all from the same moment:
+2. Stop the MCP server's app, then copy, both from the same moment:
    - the laptop's sync state (`data/filter-log.db`, or whatever `--state` was) to the app's folder as `state.db`;
    - the archive written with that state to `share/email-gateway/filtered.db`, replacing the copy from step 4;
-   - the model, `data/models/Qwen3.5-4B-Q4_K_M.gguf`, to the app's folder.
-3. Configuration: `jmap_token`, a read-only Fastmail token as in the README. `model` is the model's path inside the app, and `interval` the seconds between passes (default 300).
+3. Configuration: `jmap_token`, a read-only Fastmail token as in the README, and `interval`, the seconds between passes (default 300). `model` is the model's path inside the app. The default, `/config/Qwen3.5-4B-Q4_K_M.gguf`, is downloaded from Hugging Face (`unsloth/Qwen3.5-4B-GGUF`, pinned and checked against its SHA-256) when the app starts without it: 2.7 GB, resumed if interrupted. Any other model is copied to the app's folder by hand.
 4. Start both apps. Each pass logs `sync complete; archive totals: …`; a failed pass logs `sync failed` and is retried after `interval`. `llama-server` starts only when an email needs the model, and the 4B model takes about 3 GB of memory while it runs.

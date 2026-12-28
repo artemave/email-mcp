@@ -8,7 +8,7 @@ RUN GGML_VULKAN=OFF /tmp/build-llama-server.sh /opt/llama.cpp \
 
 FROM ghcr.io/home-assistant/base-python:3.14-alpine3.24-2026.11.1
 
-RUN apk add --no-cache jq libstdc++ libgomp
+RUN apk add --no-cache curl jq libstdc++ libgomp
 COPY --from=llama /opt/llama.cpp/build/bin /opt/llama.cpp/build/bin
 RUN ln -s /opt/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server \
     && llama-server --version
