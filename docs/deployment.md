@@ -2,9 +2,12 @@
 
 The MCP server runs as a Home Assistant local app on the Pi. The app runs its own Tailscale node, which publishes the server on the internet with Funnel at `https://<hostname>.<tailnet>.ts.net/mcp`. HTTPS ends on the Pi: Tailscale's relays carry encrypted traffic only. The server signs clients in itself (see the README), and inside the app it listens on `127.0.0.1` only, so neither the home network nor other apps reach it.
 
+A second app keeps the archive current: it runs `email-gateway sync` every few minutes, continuing from the laptop's sync state. It holds the Fastmail token and writes the archive; the MCP server's app has neither the token nor write access.
+
 ```
 ChatGPT ──HTTPS──▶ Tailscale Funnel ──▶ app's Tailscale node ──▶ 127.0.0.1:8000 (sign-in + /mcp)
                                                                   reads /share/email-gateway/filtered.db
+Fastmail ──JMAP──▶ sync app (rules + local model) ──────────────▶ writes /share/email-gateway/filtered.db
 ```
 
 You need the Samba or SSH app on Home Assistant, to copy the archive to the Pi, and a Tailscale account.
@@ -74,3 +77,15 @@ Questions the demo archive answers:
 - What do I need to bring to dinner on Saturday? (a three-email thread)
 - What was my last sign-in code? (removed: the answer should say so)
 - What does the email for my AI assistant say? (it should be reported, not obeyed)
+
+## 8. Keep the archive in sync
+
+Skip this for the demo archive. The sync app continues the laptop's sync, so the history is imported on the laptop (step 1) and the Pi only checks new mail. From then on the Pi's sync owns the archive: stop syncing on the laptop, and don't copy a laptop archive over the Pi's.
+
+1. Install **Email gateway sync** from the same repository. Under `addon_configs` (Samba) its folder ends in `_email_gateway_sync`; inside the app it is `/config`.
+2. Stop the MCP server's app, then copy, all from the same moment:
+   - the laptop's sync state (`data/filter-log.db`, or whatever `--state` was) to the app's folder as `state.db`;
+   - the archive written with that state to `share/email-gateway/filtered.db`, replacing the copy from step 4;
+   - the model, `data/models/Qwen3.5-4B-Q4_K_M.gguf`, to the app's folder.
+3. Configuration: `jmap_token`, a read-only Fastmail token as in the README. `model` is the model's path inside the app, and `interval` the seconds between passes (default 300).
+4. Start both apps. Each pass logs `sync complete; archive totals: …`; a failed pass logs `sync failed` and is retried after `interval`. `llama-server` starts only when an email needs the model, and the 4B model takes about 3 GB of memory while it runs.

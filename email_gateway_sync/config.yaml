@@ -1,0 +1,25 @@
+name: Email gateway sync
+version: "0.1.0"
+slug: email_gateway_sync
+description: Keeps the sanitised email archive in sync with Fastmail, checking new mail with a local model
+arch:
+  - aarch64
+image: ghcr.io/artemave/email-gateway-sync
+init: false
+startup: application
+boot: auto
+map:
+  - type: share
+    read_only: false
+  - type: addon_config
+    read_only: false
+options:
+  archive: /share/email-gateway/filtered.db
+  model: /config/Qwen3.5-4B-Q4_K_M.gguf
+  jmap_token: ""
+  interval: 300
+schema:
+  archive: str
+  model: str
+  jmap_token: password
+  interval: int(60,)

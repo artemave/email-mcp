@@ -20,11 +20,15 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        app: [serve, sync]
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/artemave/email-gateway-serve
+      IMAGE: ghcr.io/artemave/email-gateway-${{ matrix.app }}
+      APP: email_gateway_${{ matrix.app }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: docker/login-action@v4.8.0
@@ -35,7 +39,7 @@ jobs:
       # Home Assistant updates an app when its version changes, so each version is built once.
       - id: version
         run: |
-          version=$(sed -n 's/^version: "\(.*\)"$/\1/p' email_gateway_serve/config.yaml)
+          version=$(sed -n 's/^version: "\(.*\)"$/\1/p' $APP/config.yaml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if docker manifest inspect "$IMAGE:$version" > /dev/null 2>&1; then
             echo "built=true" >> "$GITHUB_OUTPUT"
@@ -46,7 +50,7 @@ jobs:
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
-          file: email_gateway_serve/Dockerfile
+          file: ${{ env.APP }}/Dockerfile
           platforms: linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
