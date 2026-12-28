@@ -1,6 +1,6 @@
 # Classifier
 
-The classifier (`src/email_gateway/classifier.py`) is a local model served by llama.cpp's `llama-server`, which `src/email_gateway/llama_server.py` starts on a free localhost port with its chat web page and the model's reasoning mode turned off. It reviews what the rules layer (`docs/rules.md`) would publish and can only remove more: it never restores anything the rules removed. Withheld emails are not sent to it.
+The classifier (`src/email_gateway/classifier.py`) is a local model served by llama.cpp's `llama-server`, which `src/email_gateway/llama_server.py` starts on a free localhost port with its chat web page, the model's reasoning mode and weight repacking turned off. Repacking would keep a private copy of the weights beside the memory-mapped model file, which on a Raspberry Pi running other apps is enough to run out of memory; without it the weights are file pages the kernel can drop and reread. It reviews what the rules layer (`docs/rules.md`) would publish and can only remove more: it never restores anything the rules removed. Withheld emails are not sent to it.
 
 ## Input
 

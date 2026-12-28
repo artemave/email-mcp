@@ -26,7 +26,7 @@ def running(model_path: str, threads: int | None = None, gpu: bool = False) -> I
     command = [
         BINARY, "--model", model_path, "--host", "127.0.0.1", "--port", str(port),
         "--ctx-size", str(CONTEXT_TOKENS), "--parallel", "1", "--no-webui",
-        "--reasoning", "off", "--gpu-layers", "99" if gpu else "0",
+        "--reasoning", "off", "--gpu-layers", "99" if gpu else "0", "--no-repack",
     ]  # fmt: skip
     if threads:
         command += ["--threads", str(threads)]
