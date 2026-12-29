@@ -88,3 +88,23 @@ Skip this for the demo archive. The sync app continues the laptop's sync, so the
    - the archive written with that state to `share/email-gateway/filtered.db`, replacing the copy from step 4;
 3. Configuration: `jmap_token`, a read-only Fastmail token as in the README, and `interval`, the seconds between passes (default 300). `model` is the model's path inside the app. The default, `/config/Qwen3.5-4B-Q4_K_M.gguf`, is downloaded from Hugging Face (`unsloth/Qwen3.5-4B-GGUF`, pinned and checked against its SHA-256) when the app starts without it: 2.7 GB, resumed if interrupted. Any other model is copied to the app's folder by hand.
 4. Start both apps. Each pass logs `sync complete; archive totals: …`; a failed pass logs `sync failed` and is retried after `interval`. `llama-server` starts only when an email needs the model, and the 4B model takes about 3.3 GB of memory while it runs, 2.6 GB of it the model file mapped into memory.
+
+## 9. Update the apps
+
+Home Assistant offers an update when an app's `version` in its `config.yaml` changes on `main` and CI has built that version's image (the `image (serve)` and `image (sync)` checks).
+
+The dev container reaches Home Assistant two ways, both with full control of it:
+
+- SSH: `ssh homeassistant.local` logs in as root to the Terminal & SSH app. The host's config is in `/etc/ssh/ssh_config.d`.
+- API: `http://homeassistant.local:8123/api/`, with the header `Authorization: Bearer $(cat ~/.config/ha-token)`. Keep the token out of output and logs.
+
+Only the email gateway apps are changed from the container; anything else on Home Assistant needs the owner's go-ahead first. The repository's slug in the store is `d0e255bf`, so the apps are `d0e255bf_email_gateway_serve` and `d0e255bf_email_gateway_sync`. Over SSH:
+
+```sh
+ha store reload
+ha apps info d0e255bf_email_gateway_sync --raw-json   # update_available, version_latest
+ha apps update d0e255bf_email_gateway_sync
+ha apps logs d0e255bf_email_gateway_sync -n 15
+```
+
+`ha store reload` can time out while the Supervisor is still fetching the repositories: the new version appears once `ha supervisor logs` shows `Loading apps from store`.
